@@ -2702,10 +2702,14 @@ static void print_runner_usage(const char *prog_name)
     printf("Uso:\n  %s [opcoes] [rom_path]\n\n", prog_name ? prog_name : "recomp");
     printf("Opcoes do Runner:\n");
     printf("  -h, --help                     Exibe esta mensagem de ajuda e encerra\n");
+    printf("  --rom <path>                   Define explicitamente o caminho da ROM\n");
     printf("  --widescreen <modo>            Modo widescreen: off, fit, stage ou W:H (ex: 16:9, 21:9, 32:9)\n");
     printf("  --video-backend <nome>         Backend de video SDL3: auto, d3d12, vulkan, metal, opengl, software\n");
-    printf("  --pacing <modo>                Modo de cadencia de quadros: sync, uncapped, fiber, accurate\n");
-    printf("  --interlace-display <modo>     Modo de desentrelacamento: auto, bob, weave\n");
+    printf("  --presentation-rate <hz>       Taxa de apresentacao (0=60 Hz nativo, 120, 144, -1=monitor)\n");
+    printf("  --pacing <modo>                Modo de cadencia de quadros: fiber, accurate\n");
+    printf("  --interlace-display <modo>     Modo de desentrelacamento: tv, raw\n");
+    printf("  --no-settings                  Ignora settings.ini ao iniciar\n");
+    printf("  --no-live-input                Desabilita entrada ao vivo de teclado/gamepad\n");
     printf("  --wav <path>                   Grava a saida de audio sintetizada em arquivo WAV\n");
     printf("  --turbo                        Executa sem sincronizacao de tempo nem audio (taxa destravada)\n");
     printf("  --launcher                     Forca a abertura do menu launcher grafico\n");
