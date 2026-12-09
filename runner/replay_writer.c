@@ -3,7 +3,7 @@
  */
 #include "replay_writer.h"
 #include "replay_hash.h"
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,12 +21,12 @@ typedef struct Begin {
 } Begin;
 struct GenesisReplayWriter {
   SDL_Thread *thread;
-  SDL_atomic_t stop, error, read_pos, write_pos;
+  SDL_AtomicInt stop, error, read_pos, write_pos;
   unsigned head; /* Producer only. */
   unsigned char bytes[QUEUE_BYTES];
 };
 static void fail(GenesisReplayWriter *w, int error) {
-  SDL_AtomicCAS(&w->error, OK, error);
+  SDL_CompareAndSwapAtomicInt(&w->error, OK, error);
 }
 static void put(GenesisReplayWriter *w, unsigned at, const void *data,
                 size_t n) {
@@ -50,9 +50,9 @@ static void get(GenesisReplayWriter *w, unsigned at, void *data, size_t n) {
     memcpy((char *)data + first, w->bytes, n - first);
 }
 static bool enqueue(GenesisReplayWriter *w, Command c, const void *data) {
-  if (!w || SDL_AtomicGet(&w->stop) || SDL_AtomicGet(&w->error))
+  if (!w || SDL_GetAtomicInt(&w->stop) || SDL_GetAtomicInt(&w->error))
     return false;
-  unsigned tail = (unsigned)SDL_AtomicGet(&w->read_pos);
+  unsigned tail = (unsigned)SDL_GetAtomicInt(&w->read_pos);
   if (sizeof(c) + c.size >= (size_t)QUEUE_BYTES) {
     fail(w, INVALID);
     return false;
@@ -72,7 +72,7 @@ static bool enqueue(GenesisReplayWriter *w, Command c, const void *data) {
   at = (at + c.size) % QUEUE_BYTES;
   w->head = at;
   /* SDL atomics publish all payload bytes before the consumer sees the head. */
-  SDL_AtomicSet(&w->write_pos, (int)at);
+  SDL_SetAtomicInt(&w->write_pos, (int)at);
   return true;
 }
 static bool one(GenesisReplayWriter *w, unsigned op, const void *data,
@@ -183,7 +183,7 @@ static int SDLCALL worker(void *opaque) {
   GenesisReplayWriterTestGate();
 #endif
   for (;;) {
-    if ((unsigned)SDL_AtomicGet(&w->write_pos) != tail) {
+    if ((unsigned)SDL_GetAtomicInt(&w->write_pos) != tail) {
       Command c;
       get(w, tail, &c, sizeof(c));
       unsigned at = (tail + sizeof(c)) % QUEUE_BYTES;
@@ -264,11 +264,11 @@ static int SDLCALL worker(void *opaque) {
       /* Keep the payload owned until disk I/O and hashing finish. The producer
        * stops at capacity instead of waiting for this publication. */
       tail = (tail + sizeof(c) + c.size) % QUEUE_BYTES;
-      SDL_AtomicSet(&w->read_pos, (int)tail);
+      SDL_SetAtomicInt(&w->read_pos, (int)tail);
       dirty = text != NULL;
     } else {
-      if (SDL_AtomicGet(&w->stop) || SDL_AtomicGet(&w->error)) {
-        if ((unsigned)SDL_AtomicGet(&w->write_pos) == tail)
+      if (SDL_GetAtomicInt(&w->stop) || SDL_GetAtomicInt(&w->error)) {
+        if ((unsigned)SDL_GetAtomicInt(&w->write_pos) == tail)
           break;
         continue;
       }
@@ -288,7 +288,7 @@ static int SDLCALL worker(void *opaque) {
   }
   if (!close_files(&text, &states))
     fail(w, IO);
-  return SDL_AtomicGet(&w->error) != OK;
+  return SDL_GetAtomicInt(&w->error) != OK;
 }
 GenesisReplayWriter *GenesisReplayWriterCreate(void) {
   GenesisReplayWriter *w = calloc(1, sizeof(*w));
@@ -328,7 +328,7 @@ bool GenesisReplayWriterLine(GenesisReplayWriter *w, const char *line) {
   return line && one(w, LINE, line, strlen(line));
 }
 bool GenesisReplayWriterHashes(GenesisReplayWriter *w,unsigned frame,const uint32_t hashes[4]) {
-  if (!w || SDL_AtomicGet(&w->stop) || SDL_AtomicGet(&w->error))return false;
+  if (!w || SDL_GetAtomicInt(&w->stop) || SDL_GetAtomicInt(&w->error))return false;
   if (!hashes) { fail(w,INVALID);return false; }
   char row[64];
   int n=snprintf(row,sizeof row,"H %u %08x %08x %08x %08x\n",frame,
@@ -339,7 +339,7 @@ bool GenesisReplayWriterFrame(GenesisReplayWriter *w, unsigned frame,
                               const void *a, size_t na, const void *b,
                               size_t nb, const void *c, size_t nc,
                               const void *d, size_t nd) {
-  if (!w || SDL_AtomicGet(&w->stop) || SDL_AtomicGet(&w->error))
+  if (!w || SDL_GetAtomicInt(&w->stop) || SDL_GetAtomicInt(&w->error))
     return false;
   if ((na && !a) || (nb && !b) || (nc && !c) || (nd && !d) ||
       na >= QUEUE_BYTES || nb >= QUEUE_BYTES || nc >= QUEUE_BYTES ||
@@ -366,7 +366,7 @@ bool GenesisReplayWriterEnd(GenesisReplayWriter *w) {
   return one(w, END, "", 0);
 }
 const char *GenesisReplayWriterError(GenesisReplayWriter *w) {
-  switch (w ? SDL_AtomicGet(&w->error) : OK) {
+  switch (w ? SDL_GetAtomicInt(&w->error) : OK) {
   case FULL:
     return "replay disk writer fell behind; bounded queue full";
   case INVALID:
@@ -380,7 +380,7 @@ const char *GenesisReplayWriterError(GenesisReplayWriter *w) {
 const char *GenesisReplayWriterDestroy(GenesisReplayWriter *w) {
   if (!w)
     return NULL;
-  SDL_AtomicSet(&w->stop, 1);
+  SDL_SetAtomicInt(&w->stop, 1);
   SDL_WaitThread(w->thread, NULL);
   const char *error = GenesisReplayWriterError(w);
   free(w);

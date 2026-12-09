@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include "color_lut.h"
 
 #ifdef __cplusplus
@@ -25,7 +25,7 @@ typedef struct GenesisHdGpuMetrics {
  * automated runs; invalid values leave the configured scale unchanged. */
 unsigned genesis_hd_scale(unsigned configured);
 int genesis_hd_prefer_renderer(unsigned scale);
-SDL_Renderer *genesis_hd_create_renderer(SDL_Window *, unsigned flags, unsigned scale);
+SDL_Renderer *genesis_hd_create_renderer(SDL_Window *, int vsync, unsigned scale);
 GenesisHdGpu *genesis_hd_gpu_create(SDL_Renderer *, SDL_Texture *activation);
 void genesis_hd_gpu_destroy(GenesisHdGpu *);
 /* Returns a borrowed SDL target texture on success; NULL keeps the ordinary

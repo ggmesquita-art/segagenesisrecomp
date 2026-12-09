@@ -4,7 +4,7 @@
 enum { HOST_STATE_SECTIONS=6, HOST_STATE_LIMIT=32*1024*1024 };
 extern uint8_t g_ram[65536];
 extern uint8_t g_rom[0x400000];
-static Uint32 host_state_notice_until;
+static Uint64 host_state_notice_until;
 static void host_state_notice(const char *message)
 {
 #if RECOMP_LAUNCHER
@@ -44,14 +44,14 @@ typedef struct HostStateWrite {
     char temporary[640],path[512];
     Uint64 timing[6];
     SDL_Thread *thread;
-    SDL_atomic_t done;
+    SDL_AtomicInt done;
     int ok;
 } HostStateWrite;
 static HostStateWrite *host_state_writer;
 
 /* The worker owns only an immutable captured file/header, never live guest,
  * renderer or audio data. Flush/checksum/atomic commit may block on storage. */
-static int host_state_write_finish(void *context)
+static int SDLCALL host_state_write_finish(void *context)
 {
     HostStateWrite *w=context;
     FILE *f=w->file; HostStateHeader *h=&w->header;
@@ -69,14 +69,14 @@ static int host_state_write_finish(void *context)
     }
     if(!ok)remove(w->temporary); /* Only this request's unique temporary file. */
     w->timing[5]=SDL_GetPerformanceCounter();w->ok=ok;
-    SDL_AtomicSet(&w->done,1);
+    SDL_SetAtomicInt(&w->done,1);
     return 0;
 }
 static int host_state_collect(int wait)
 {
     HostStateWrite *w=host_state_writer;
     if(!w)return 1;
-    if(!wait && !SDL_AtomicGet(&w->done))return 0;
+    if(!wait && !SDL_GetAtomicInt(&w->done))return 0;
     if(w->thread)SDL_WaitThread(w->thread,NULL);
     int ok=w->ok;
     if(getenv("GENESIS_STATE_TIMING")) {
@@ -149,7 +149,7 @@ static void host_state_tick(void)
 {
     host_state_collect(0);
 #if RECOMP_LAUNCHER
-    if (host_state_notice_until && (Sint32)(SDL_GetTicks()-host_state_notice_until)>=0) {
+    if (host_state_notice_until && (Sint64)(SDL_GetTicks()-host_state_notice_until)>=0) {
         if (s_runtime_ui.window) SDL_SetWindowTitle(s_runtime_ui.window,g_game_spec.display_name);
         host_state_notice_until=0;
     }

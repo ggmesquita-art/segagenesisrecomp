@@ -82,6 +82,7 @@ typedef struct GameVideo {
     /* Optional host-only GPU post-presentation pass (e.g., Mode B+ neural).
      * Never alters guest state, WRAM, snapshots or netplay digests. */
     int (*present_gpu_enabled)(void);
+    int (*present_gpu_requires_opengl)(void);
     struct SDL_Texture *(*present_gpu)(struct SDL_Renderer *renderer,
                                        struct SDL_Texture *activation,
                                        const uint32_t *argb,

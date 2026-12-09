@@ -30,6 +30,7 @@ typedef struct AppConfig {
     int custom_widescreen;
     int custom_aspect;      /* 0 adaptive, 1 16:9, 2 21:9, 3 32:9 */
     int presentation_rate; /* 0 off, 120, 144, -1 display; host only */
+    int video_backend;     /* 0 auto, 1 d3d12, 2 vulkan, 3 metal, 4 opengl, 5 software */
     /* audio */
     int volume;             /* 0..100 */
     int audio_freq;         /* requested host-device rate, Hz */
@@ -69,6 +70,8 @@ const char *app_config_aspect_mode(int aspect);
 int app_config_aspect_index(const char *mode); /* -1 if not a UI preset */
 int app_config_presentation_index(int rate);
 int app_config_presentation_rate(int index);
+int app_config_video_backend_index(const char *name);
+const char *app_config_video_backend_name(int index);
 void app_config_apply_video(const struct GameVideo *video);
 /* Built-in recomp-ui provider; available on launcher-enabled targets. */
 const struct RecompLauncherCModProvider *app_config_video_mods(

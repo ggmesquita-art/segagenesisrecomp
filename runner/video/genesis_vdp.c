@@ -284,18 +284,16 @@ static void dma_run_68k_to_vdp(GVDP *v)
      * consume zero raster time and the main loop resumes tens of lines
      * earlier than hardware.
      *
-     * DETERMINISM NOTE: the blanked/active selection depends on the raster
-     * position AT THE COMMAND WRITE, which differs between the recompiled and
-     * interpreted backends (per-scanline chunk slicing) — a divergent stall
-     * charge then shifts the cycle budget and feeds back into the slicing
-     * (the menu/training black-screen divergence class). Both backends run
-     * the same VDP model, so charge the SAME deterministic rate regardless:
-     * the blanked rate, where the game's real DMAs (V-int handler, menu
-     * queue drain) live. The only cost is a slightly optimistic freeze for
-     * mid-active-line transfers, which the game's own raster waits absorb. */
+     * AUDIT (F4.1, 2026-12-06): originally gated to fixed blanked rate (205) in
+     * commit 3402866 while diagnosing T2; after the m68k_interp RTS/JSR stack
+     * fix (m68k-recomp-core 2666e9f), reverting to the hardware raster-gated
+     * slot count below (205/166 blanked, 18/16 active display) passes all 17/17
+     * EC harness movies with det=0/65536 and interp_diff=0/65536. */
     {
-        (void)v;
-        uint32_t charge = (uint32_t)(((uint64_t)len * 488u) / 205u);
+        int blanked = v->in_vblank || !MODE2_DISPLAY_ON(v);
+        uint32_t slots = blanked ? (MODE4_H40(v) ? 205u : 166u)
+                                 : (MODE4_H40(v) ? 18u  : 16u);
+        uint32_t charge = (uint32_t)(((uint64_t)len * 488u) / slots);
         s_pending_68k_stall += charge;
 #ifdef GEN_DEV_TRACE
         /* [DMA-STALL] any single 68K->VDP transfer charging more than ~half a

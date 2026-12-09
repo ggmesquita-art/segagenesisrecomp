@@ -4,7 +4,7 @@
 #include "input_map.h"
 #include "gamepad.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <string.h>
 
 InputMap g_input_map;
@@ -62,20 +62,20 @@ void input_map_init_defaults(void)
      * layout for XBOX controllers (and the same positions on any SDL-mapped
      * pad): Genesis A/B/C (the three attack buttons in Eternal Champions)
      * on face X/A/B, Genesis X on Y, Y/Z on the shoulders, Mode on Back. */
-    set_btn(p1, GB_UP,    SDL_SCANCODE_UP,     SDL_CONTROLLER_BUTTON_DPAD_UP);
-    set_btn(p1, GB_DOWN,  SDL_SCANCODE_DOWN,   SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-    set_btn(p1, GB_LEFT,  SDL_SCANCODE_LEFT,   SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-    set_btn(p1, GB_RIGHT, SDL_SCANCODE_RIGHT,  SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+    set_btn(p1, GB_UP,    SDL_SCANCODE_UP,     SDL_GAMEPAD_BUTTON_DPAD_UP);
+    set_btn(p1, GB_DOWN,  SDL_SCANCODE_DOWN,   SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    set_btn(p1, GB_LEFT,  SDL_SCANCODE_LEFT,   SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+    set_btn(p1, GB_RIGHT, SDL_SCANCODE_RIGHT,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     /* Genesis A = punch (face-left), B = kick (face-bottom), C = face-right —
      * the classic Sega positional mapping (Sega Genesis Classics style). */
-    set_btn(p1, GB_A,     SDL_SCANCODE_Z,      SDL_CONTROLLER_BUTTON_X);
-    set_btn(p1, GB_B,     SDL_SCANCODE_X,      SDL_CONTROLLER_BUTTON_A);
-    set_btn(p1, GB_C,     SDL_SCANCODE_C,      SDL_CONTROLLER_BUTTON_B);
-    set_btn(p1, GB_START, SDL_SCANCODE_RETURN, SDL_CONTROLLER_BUTTON_START);
-    set_btn(p1, GB_X,     SDL_SCANCODE_A,      SDL_CONTROLLER_BUTTON_Y);
-    set_btn(p1, GB_Y,     SDL_SCANCODE_S,      SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-    set_btn(p1, GB_Z,     SDL_SCANCODE_D,      SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-    set_btn(p1, GB_MODE,  SDL_SCANCODE_BACKSPACE, SDL_CONTROLLER_BUTTON_BACK); /* TAB is the turbo key */
+    set_btn(p1, GB_A,     SDL_SCANCODE_Z,      SDL_GAMEPAD_BUTTON_WEST);
+    set_btn(p1, GB_B,     SDL_SCANCODE_X,      SDL_GAMEPAD_BUTTON_SOUTH);
+    set_btn(p1, GB_C,     SDL_SCANCODE_C,      SDL_GAMEPAD_BUTTON_EAST);
+    set_btn(p1, GB_START, SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_START);
+    set_btn(p1, GB_X,     SDL_SCANCODE_A,      SDL_GAMEPAD_BUTTON_NORTH);
+    set_btn(p1, GB_Y,     SDL_SCANCODE_S,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    set_btn(p1, GB_Z,     SDL_SCANCODE_D,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    set_btn(p1, GB_MODE,  SDL_SCANCODE_BACKSPACE, SDL_GAMEPAD_BUTTON_BACK); /* TAB is the turbo key */
 
     PlayerInput *p2 = &g_input_map.p[1];
     p2->device       = INPUT_DEV_NONE;   /* 2-player is opt-in (no regression) */
@@ -83,18 +83,18 @@ void input_map_init_defaults(void)
     p2->deadzone_pct = 25;
     /* A usable right-hand keyboard set + second gamepad, ready when the user
      * enables P2 in the launcher. Same positional Sega-style pad layout. */
-    set_btn(p2, GB_UP,    SDL_SCANCODE_I,      SDL_CONTROLLER_BUTTON_DPAD_UP);
-    set_btn(p2, GB_DOWN,  SDL_SCANCODE_K,      SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-    set_btn(p2, GB_LEFT,  SDL_SCANCODE_J,      SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-    set_btn(p2, GB_RIGHT, SDL_SCANCODE_L,      SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
-    set_btn(p2, GB_A,     SDL_SCANCODE_N,      SDL_CONTROLLER_BUTTON_X);
-    set_btn(p2, GB_B,     SDL_SCANCODE_M,      SDL_CONTROLLER_BUTTON_A);
-    set_btn(p2, GB_C,     SDL_SCANCODE_COMMA,  SDL_CONTROLLER_BUTTON_B);
-    set_btn(p2, GB_START, SDL_SCANCODE_RSHIFT, SDL_CONTROLLER_BUTTON_START);
-    set_btn(p2, GB_X,     SDL_SCANCODE_U,      SDL_CONTROLLER_BUTTON_Y);
-    set_btn(p2, GB_Y,     SDL_SCANCODE_O,      SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-    set_btn(p2, GB_Z,     SDL_SCANCODE_P,      SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-    set_btn(p2, GB_MODE,  SDL_SCANCODE_SLASH,  SDL_CONTROLLER_BUTTON_BACK);
+    set_btn(p2, GB_UP,    SDL_SCANCODE_I,      SDL_GAMEPAD_BUTTON_DPAD_UP);
+    set_btn(p2, GB_DOWN,  SDL_SCANCODE_K,      SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    set_btn(p2, GB_LEFT,  SDL_SCANCODE_J,      SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+    set_btn(p2, GB_RIGHT, SDL_SCANCODE_L,      SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+    set_btn(p2, GB_A,     SDL_SCANCODE_N,      SDL_GAMEPAD_BUTTON_WEST);
+    set_btn(p2, GB_B,     SDL_SCANCODE_M,      SDL_GAMEPAD_BUTTON_SOUTH);
+    set_btn(p2, GB_C,     SDL_SCANCODE_COMMA,  SDL_GAMEPAD_BUTTON_EAST);
+    set_btn(p2, GB_START, SDL_SCANCODE_RSHIFT, SDL_GAMEPAD_BUTTON_START);
+    set_btn(p2, GB_X,     SDL_SCANCODE_U,      SDL_GAMEPAD_BUTTON_NORTH);
+    set_btn(p2, GB_Y,     SDL_SCANCODE_O,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    set_btn(p2, GB_Z,     SDL_SCANCODE_P,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    set_btn(p2, GB_MODE,  SDL_SCANCODE_SLASH,  SDL_GAMEPAD_BUTTON_BACK);
     for (int p = 2; p < INPUT_MAX_PLAYERS; ++p) {
         g_input_map.p[p] = *p1;
         g_input_map.p[p].device = INPUT_DEV_GAMEPAD;
@@ -105,13 +105,13 @@ void input_map_init_defaults(void)
 uint16_t input_map_key_mask(int player)
 {
     if (player < 0 || player >= INPUT_MAX_PLAYERS) return 0;
-    const Uint8 *ks = SDL_GetKeyboardState(NULL);
+    const bool *ks = SDL_GetKeyboardState(NULL);
     if (!ks) return 0;
     const PlayerInput *pi = &g_input_map.p[player];
     uint16_t m = 0;
     for (int b = 0; b < GB_COUNT; b++) {
         int sc = pi->key[b];
-        if (sc > 0 && sc < SDL_NUM_SCANCODES && ks[sc])
+        if (sc > 0 && sc < SDL_SCANCODE_COUNT && ks[sc])
             m |= k_btn_bit[b];
     }
     return m;
@@ -138,13 +138,13 @@ uint16_t input_map_apply_combos(const PlayerInput *pi, uint16_t mask,
 static unsigned combos_active(int player, const PlayerInput *pi)
 {
     unsigned active = 0;
-    const Uint8 *ks = SDL_GetKeyboardState(NULL);
+    const bool *ks = SDL_GetKeyboardState(NULL);
     for (int k = 0; k < INPUT_MAX_COMBOS; k++) {
         const InputCombo *c = &pi->combo[k];
         int held = 0;
         if (c->kind == COMBO_SRC_KEY) {
             held = (pi->device & INPUT_DEV_KEYBOARD) && ks && c->code > 0 &&
-                   c->code < SDL_NUM_SCANCODES && ks[c->code];
+                   c->code < SDL_SCANCODE_COUNT && ks[c->code];
         } else if (c->kind == COMBO_SRC_PAD_BUTTON || c->kind == COMBO_SRC_PAD_AXIS) {
             GamepadBind b;
             b.kind = c->kind == COMBO_SRC_PAD_BUTTON ? GP_BIND_BUTTON : GP_BIND_AXIS;

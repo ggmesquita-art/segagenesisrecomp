@@ -7,10 +7,9 @@
  */
 #ifndef GENESIS_HOST_WINDOW_EVENTS_H
 #define GENESIS_HOST_WINDOW_EVENTS_H
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #if defined(_WIN32)
 #include <windows.h>
-#include <SDL2/SDL_syswm.h>
 #include "fiber_compat.h"
 static struct {
     HWND window;WNDPROC original;
@@ -59,12 +58,12 @@ static void window_pump_entry(void *unused)
 static int window_pump_init(SDL_Window *window)
 {
     if(window_pump.pump)return 1;
-    SDL_SysWMinfo info;SDL_VERSION(&info.version);
-    if(!fiber_current() || !SDL_GetWindowWMInfo(window,&info) || info.subsystem!=SDL_SYSWM_WINDOWS)return 0;
+    HWND hwnd=(HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),SDL_PROP_WINDOW_WIN32_HWND_POINTER,NULL);
+    if(!fiber_current() || !hwnd)return 0;
     window_pump.caller=fiber_current();
     window_pump.pump=fiber_create(4u*1024u*1024u,4u*1024u*1024u,window_pump_entry,NULL);
     if(!window_pump.pump)return 0;
-    window_pump.window=info.info.win.window;
+    window_pump.window=hwnd;
     window_pump.original=(WNDPROC)GetWindowLongPtrW(window_pump.window,GWLP_WNDPROC);
     if(!window_pump.original) {
         fiber_destroy(window_pump.pump);memset(&window_pump,0,sizeof window_pump);return 0;
@@ -89,8 +88,8 @@ static int window_poll_event(SDL_Event *event)
     int result;
     if(window_pump.modal) {
         do {
-            result=SDL_PeepEvents(event,1,SDL_GETEVENT,SDL_FIRSTEVENT,SDL_LASTEVENT);
-        } while(result>0 && event->type==SDL_POLLSENTINEL);
+            result=SDL_PeepEvents(event,1,SDL_GETEVENT,SDL_EVENT_FIRST,SDL_EVENT_LAST);
+        } while(result>0 && event->type==SDL_EVENT_POLL_SENTINEL);
     } else {
         result=window_pump.result;
         if(result && event)*event=window_pump.event;
@@ -115,11 +114,11 @@ static int window_pump_shutdown(void)
 }
 static int window_wait_event_timeout(SDL_Event *event,int timeout)
 {
-    if(!window_pump.pump)return SDL_WaitEventTimeout(event,timeout);
-    Uint32 start=SDL_GetTicks();
+    if(!window_pump.pump)return SDL_WaitEventTimeout(event,timeout) ? 1 : 0;
+    Uint64 start=SDL_GetTicks();
     do {
         if(window_poll_event(event))return 1;
-        if(timeout>=0 && SDL_GetTicks()-start>=(Uint32)timeout)return 0;
+        if(timeout>=0 && SDL_GetTicks()-start>=(Uint64)timeout)return 0;
         SDL_Delay(1);
     } while(1);
 }

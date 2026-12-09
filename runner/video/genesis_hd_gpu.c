@@ -20,20 +20,21 @@ int genesis_hd_prefer_renderer(unsigned scale)
     return (scale>1||getenv("GENESIS_INTERNAL_SCALE")) && !getenv("SDL_RENDER_DRIVER") &&
         SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"opengl",SDL_HINT_DEFAULT);
 }
-SDL_Renderer *genesis_hd_create_renderer(SDL_Window *window,unsigned flags,unsigned scale)
+SDL_Renderer *genesis_hd_create_renderer(SDL_Window *window,int vsync,unsigned scale)
 {
     const char *prior=SDL_GetHint(SDL_HINT_RENDER_DRIVER);char *saved=NULL;
     if(prior){size_t n=strlen(prior)+1;saved=(char*)malloc(n);if(saved)memcpy(saved,prior,n);}
     /* Allocation failure leaves caller policy alone instead of losing it. */
     int preferred=(!prior||saved)&&genesis_hd_prefer_renderer(scale);
-    SDL_Renderer *renderer=SDL_CreateRenderer(window,-1,flags);
+    SDL_Renderer *renderer=SDL_CreateRenderer(window,NULL);
     if(preferred){if(saved)SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,saved,SDL_HINT_DEFAULT);else SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
-        if(!renderer)renderer=SDL_CreateRenderer(window,-1,flags);}
+        if(!renderer)renderer=SDL_CreateRenderer(window,NULL);}
+    if(renderer)(void)SDL_SetRenderVSync(renderer,vsync?1:0);
     free(saved);return renderer;
 }
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
-#include <SDL2/SDL_opengl.h>
+#include <SDL3/SDL_opengl.h>
 #include "../png_write.h"
 #define HD_TEX_WIDTH 1024u
 #define HD_QUERY_SLOTS 8u
@@ -219,11 +220,13 @@ static void collect_query(GenesisHdGpu *s,unsigned slot)
 }
 GenesisHdGpu *genesis_hd_gpu_create(SDL_Renderer *renderer,SDL_Texture *activation)
 {
-    SDL_RendererInfo info={0};if(!renderer||!activation||SDL_GetRendererInfo(renderer,&info)||!info.name||strcmp(info.name,"opengl")||!(info.flags&SDL_RENDERER_TARGETTEXTURE))return NULL;
-    if(SDL_GL_BindTexture(activation,NULL,NULL))return NULL;
-    SDL_GL_UnbindTexture(activation);
+    const char *rname=renderer?SDL_GetRendererName(renderer):NULL;
+    if(!renderer||!activation||!rname||strcmp(rname,"opengl"))return NULL;
+    if(!SDL_FlushRenderer(renderer))return NULL;
+    if(SDL_GetNumberProperty(SDL_GetTextureProperties(activation),SDL_PROP_TEXTURE_OPENGL_TEXTURE_NUMBER,0)<=0)return NULL;
+    SDL_GLContext ctx=SDL_GL_GetCurrentContext();if(!ctx)return NULL;
     GenesisHdGpu *s=(GenesisHdGpu*)calloc(1,sizeof *s);if(!s)return NULL;s->renderer=renderer;
-    if(!load_gl(&s->gl)){free(s);return NULL;}s->context=SDL_GL_GetCurrentContext();
+    if(!load_gl(&s->gl)){free(s);return NULL;}s->context=ctx;
     const char *version=(const char*)s->gl.GetString(GL_VERSION);int major=0,minor=0;if(!version||sscanf(version,"%d.%d",&major,&minor)!=2||major<3){free(s);return NULL;}
     GLint limit=0,units=0;s->gl.GetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);s->gl.GetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS,&units);
     if(limit<1024||units<5){free(s);return NULL;}s->max_texture=(unsigned)limit;
@@ -269,8 +272,24 @@ void genesis_hd_gpu_destroy(GenesisHdGpu *s)
 int genesis_hd_gpu_readback(GenesisHdGpu *s,void *pixels,size_t pitch)
 {
     if(!s||!s->output||!pixels||pitch<(size_t)s->width*4||pitch>INT_MAX)return 0;
-    SDL_Texture *old=SDL_GetRenderTarget(s->renderer);if(SDL_SetRenderTarget(s->renderer,s->output))return 0;
-    int good=!SDL_RenderReadPixels(s->renderer,NULL,SDL_PIXELFORMAT_ARGB8888,pixels,(int)pitch);if(SDL_SetRenderTarget(s->renderer,old))good=0;return good;
+    SDL_Texture *old=SDL_GetRenderTarget(s->renderer);if(!SDL_SetRenderTarget(s->renderer,s->output))return 0;
+    SDL_Surface *surf=SDL_RenderReadPixels(s->renderer,NULL);
+    int good=0;
+    if(surf){
+        SDL_Surface *argb=(surf->format==SDL_PIXELFORMAT_ARGB8888)?surf:SDL_ConvertSurface(surf,SDL_PIXELFORMAT_ARGB8888);
+        if(argb){
+            size_t row_bytes=(size_t)s->width*4;
+            if((unsigned)argb->w>=s->width&&(unsigned)argb->h>=s->height){
+                for(unsigned y=0;y<s->height;++y)
+                    memcpy((uint8_t*)pixels+(size_t)y*pitch,(const uint8_t*)argb->pixels+(size_t)y*argb->pitch,row_bytes);
+                good=1;
+            }
+            if(argb!=surf)SDL_DestroySurface(argb);
+        }
+        SDL_DestroySurface(surf);
+    }
+    if(!SDL_SetRenderTarget(s->renderer,old))good=0;
+    return good;
 }
 
 static int upload_sources(GenesisHdGpu *s,const GVDPRasterFrame *f,const ColorLut *lut)
@@ -315,9 +334,7 @@ static int ensure_target(GenesisHdGpu *s,const GVDPRasterFrame *f,unsigned scale
         if(w==1&&h==1)return 0;
         w=(w+1)/2;h=(h+1)/2;}
     SDL_SetTextureBlendMode(next,SDL_BLENDMODE_NONE);
-#if SDL_VERSION_ATLEAST(2,0,12)
-    SDL_SetTextureScaleMode(next,SDL_ScaleModeNearest);
-#endif
+    SDL_SetTextureScaleMode(next,SDL_SCALEMODE_NEAREST);
     if(s->output)SDL_DestroyTexture(s->output);
     s->last_valid=0;
     s->output=next;s->width=w;s->height=h;s->requested_w=requested_w;s->requested_h=requested_h;
@@ -358,8 +375,8 @@ SDL_Texture *genesis_hd_gpu_render(GenesisHdGpu *s,const GVDPRasterFrame *f,unsi
     int graded=lut&&!color_lut_is_passthrough(lut);
     if(s->last_valid&&s->last_serial==f->serial&&s->last_graded==graded&&
        (!graded||!memcmp(&s->last_lut,lut,sizeof *lut)))return s->output;
-    SDL_Texture *old=SDL_GetRenderTarget(s->renderer);if(SDL_SetRenderTarget(s->renderer,s->output))return NULL;
-    if(SDL_RenderFlush(s->renderer)){SDL_SetRenderTarget(s->renderer,old);return NULL;}
+    SDL_Texture *old=SDL_GetRenderTarget(s->renderer);if(!SDL_SetRenderTarget(s->renderer,s->output))return NULL;
+    if(!SDL_FlushRenderer(s->renderer)){SDL_SetRenderTarget(s->renderer,old);return NULL;}
     unsigned slot=s->query_cursor++%HD_QUERY_SLOTS;int timed=0;
     if(s->timers){collect_query(s,slot);timed=!s->pending[slot];}
     HdState state;state_begin(&s->gl,&state);
@@ -379,7 +396,7 @@ SDL_Texture *genesis_hd_gpu_render(GenesisHdGpu *s,const GVDPRasterFrame *f,unsi
         if(timed)s->gl.QueryCounter(s->query[slot][2],GL_TIMESTAMP);
         GLenum error=s->gl.GetError();if(error!=GL_NO_ERROR){fprintf(stderr,"[HD_GPU] draw error=0x%x; native fallback\n",(unsigned)error);ok=0;}
     }
-    state_end(&s->gl,&state);if(SDL_SetRenderTarget(s->renderer,old))ok=0;
+    state_end(&s->gl,&state);if(!SDL_SetRenderTarget(s->renderer,old))ok=0;
     uint64_t ticks=SDL_GetPerformanceCounter()-start;s->metrics.cpu_prepare_ticks+=ticks;
     if(ok){s->last_valid=1;s->last_serial=f->serial;s->last_graded=graded;if(graded)s->last_lut=*lut;
         ++s->metrics.frames;if(timed){s->pending[slot]=1;s->query_serial[slot]=f->serial;s->query_bytes[slot]=s->metrics.uploaded_bytes-before;s->query_cpu[slot]=ticks;s->query_scale[slot]=scale;s->query_width[slot]=s->width;s->query_height[slot]=s->height;}verify_output(s,f,lut);return s->output;}

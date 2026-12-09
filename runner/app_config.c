@@ -11,6 +11,7 @@
 
 AppConfig g_app_config;
 static int s_default_custom_widescreen, s_default_custom_aspect;
+static int s_video_backend_seen;
 
 int app_config_set_video_default(const char *mode)
 {
@@ -38,6 +39,8 @@ void app_config_defaults(void)
     g_app_config.custom_widescreen = s_default_custom_widescreen;
     g_app_config.custom_aspect = s_default_custom_aspect;
     g_app_config.presentation_rate = 0;
+    g_app_config.video_backend = 0;
+    s_video_backend_seen = 0;
     g_app_config.audio_filter_bypass = 0;
     g_app_config.volume           = 100;
     g_app_config.audio_freq       = 48000;
@@ -244,6 +247,13 @@ int app_config_load(const char *path)
                 int rate=atoi(val);
                 g_app_config.presentation_rate=rate==120 || rate==144 || rate==-1?rate:0;
             }
+            else if (!strcmp(key, "backend")) {
+                int bi = app_config_video_backend_index(val);
+                if (bi >= 0) {
+                    g_app_config.video_backend = bi;
+                    s_video_backend_seen = 1;
+                }
+            }
         } else if (section == 1) {
             if (!strcmp(key, "volume")) g_app_config.volume = atoi(val);
             else if (!strcmp(key,"bypass_filter")) g_app_config.audio_filter_bypass=atoi(val)==1;
@@ -352,7 +362,10 @@ static int write_runner_ini(const char *path)
     fprintf(f, "integer_scale = %d\n",    g_app_config.integer_scale);
     fprintf(f, "widescreen = %d\n",       g_app_config.widescreen);
     fprintf(f, "widescreen_cells = %d\n", g_app_config.widescreen_cells);
-    fprintf(f, "presentation_rate = %d\n\n", g_app_config.presentation_rate);
+    fprintf(f, "presentation_rate = %d\n", g_app_config.presentation_rate);
+    if (s_video_backend_seen || g_app_config.video_backend != 0)
+        fprintf(f, "backend = %s\n", app_config_video_backend_name(g_app_config.video_backend));
+    fprintf(f, "\n");
     fprintf(f, "[audio]\n");
     fprintf(f, "volume = %d\n",           g_app_config.volume);
     fprintf(f, "frequency = %d\n",      g_app_config.audio_freq);
@@ -612,6 +625,22 @@ int app_config_presentation_index(int rate)
 { return rate==120?1:rate==144?2:rate==-1?3:0; }
 int app_config_presentation_rate(int index)
 { static const int rates[]={0,120,144,-1};return index>=0 && index<4?rates[index]:0; }
+static const char *const k_video_backends[] = {
+    "auto", "d3d12", "vulkan", "metal", "opengl", "software"
+};
+int app_config_video_backend_index(const char *name)
+{
+    if (!name || !*name) return -1;
+    if (ieq(name, "direct3d12")) return 1;
+    if (ieq(name, "gl")) return 4;
+    for (int i = 0; i < 6; ++i)
+        if (ieq(name, k_video_backends[i])) return i;
+    return -1;
+}
+const char *app_config_video_backend_name(int index)
+{
+    return (index >= 0 && index < 6) ? k_video_backends[index] : k_video_backends[0];
+}
 void app_config_apply_video(const GameVideo *video)
 {
     if(video && video->presentation_configure)

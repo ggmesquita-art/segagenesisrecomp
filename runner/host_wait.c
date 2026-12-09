@@ -1,5 +1,5 @@
 #include "host_wait.h"
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 /* The optional high-resolution timer is a Windows desktop facility. Other
  * targets, disabled builds and systems rejecting it retain the existing SDL
